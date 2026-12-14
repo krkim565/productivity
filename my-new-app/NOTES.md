@@ -5,3 +5,12 @@
 
 #### 2. New technologies
 Since prompting gemini through the Gen AI SDK and building a calendar are both new to me. I had to ask a lot of questions before accepting the initial code given to me.
+
+#### 3. Old goals came back after "Set new goals"
+**Issue:** Pressing "Set new goals" on the schedule page cleared the saved goals from localStorage and went back to `/`, but the form still showed the old goals. They only went away after a manual refresh.
+
+**Why:** `next.config.ts` turns on `cacheComponents`. With it, Next.js doesn't unmount a page when you leave it; it hides it with React's `<Activity>` and keeps its state (up to 3 routes). So the form never remounted and never re-read localStorage: it still held the old goals in React state. The schedule page had the same hidden bug: after regenerating, it could have shown the previous schedule.
+
+**Solution:** Use `router.bfcacheId` (from `useRouter()` in `next/navigation`) as the React `key` of the components that read from localStorage (the form in `GoalSetupForm.tsx` and the schedule in `ScheduleView.tsx`). `bfcacheId` changes on every fresh navigation (a `<Link>` click or `router.push`), so the component remounts and reads storage again. It stays the same for the browser's back/forward buttons, so going back still restores what you were looking at.
+
+**Lesson:** This version of Next.js keeps visited pages alive by default. Any component that reads data outside React (localStorage here) has to be reset on purpose when you navigate to it. See `node_modules/next/dist/docs/app/guides/preserving-ui-state.md`.
