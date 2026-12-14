@@ -1,8 +1,19 @@
 "use client";
 
-import { useRef, useState, useSyncExternalStore, type FormEvent } from "react";
+import { useRef, useState, useSyncExternalStore, useTransition, type FormEvent } from "react";
+import { createSchedule } from "@/app/actions/schedule";
+import { MAX_ATTEMPTS } from "@/lib/schedule/generate";
 import type { Day, Goal } from "@/lib/schedule/validator";
-import { clearSetup, loadSetup, saveSetup, type GoalSetup } from "@/lib/storage";
+import {
+  appendLog,
+  clearSetup,
+  loadSchedule,
+  loadSetup,
+  saveSchedule,
+  saveSetup,
+  type GoalSetup,
+  type SavedSchedule,
+} from "@/lib/storage";
 
 const MIN_GOALS = 2;
 const MAX_GOALS = 3;
@@ -98,7 +109,13 @@ function GoalSetupForm({
   const [goals, setGoals] = useState<GoalDraft[]>(drafts.goals);
   const [blocks, setBlocks] = useState<BlockDraft[]>(drafts.blocks);
   const [error, setError] = useState<string | null>(null);
-  const [result, setResult] = useState<GoalSetup | null>(initial);
+  // The last setup the user submitted, and the schedule generated for it (if any).
+  const [saved, setSaved] = useState<GoalSetup | null>(initial);
+  const [schedule, setSchedule] = useState<SavedSchedule | null>(() => (initial ? loadSchedule(initial) : null));
+  const [generateError, setGenerateError] = useState<string | null>(null);
+  const [isGenerating, startGenerating] = useTransition();
+
+  const formRef = useRef<HTMLFormElement>(null);
 
   function updateGoal(key: number, patch: Partial<GoalDraft>) {
     setGoals((gs) => gs.map((g) => (g.key === key ? { ...g, ...patch } : g)));
@@ -138,12 +155,33 @@ function GoalSetupForm({
     } else {
       setError(null);
     }
-    setResult(setup);
+    setSaved(setup);
+    setSchedule(null);
+    setGenerateError(null);
     onSubmit?.(setup);
+
+    startGenerating(async () => {
+      const res = await createSchedule(setup);
+      // Only real model attempts count toward the metrics (not "doesn't fit" pre-checks).
+      if (res.attempts.length > 0) {
+        appendLog({ at: new Date().toISOString(), ok: res.ok, attempts: res.attempts });
+      }
+      if (res.ok) {
+        const generated: SavedSchedule = {
+          blocks: res.blocks,
+          attempts: res.attempts,
+          generatedAt: new Date().toISOString(),
+        };
+        saveSchedule(setup, generated);
+        setSchedule(generated);
+      } else {
+        setGenerateError(res.reason);
+      }
+    });
   }
 
   return (
-    <form onSubmit={handleSubmit} className="flex flex-col gap-10">
+    <form ref={formRef} onSubmit={handleSubmit} className="flex flex-col gap-10">
       {/* Goals */}
       <section className="flex flex-col gap-5">
         <div>
@@ -315,15 +353,16 @@ function GoalSetupForm({
       <div className="flex items-center gap-4">
         <button
           type="submit"
-          className="rounded-full bg-raspberry-600 px-6 py-3 font-semibold text-white shadow-sm hover:bg-raspberry-700 focus:outline-none focus:ring-2 focus:ring-raspberry-300 focus:ring-offset-2"
+          disabled={isGenerating}
+          className="rounded-full bg-raspberry-600 px-6 py-3 font-semibold text-white shadow-sm hover:bg-raspberry-700 focus:outline-none focus:ring-2 focus:ring-raspberry-300 focus:ring-offset-2 disabled:cursor-wait disabled:opacity-60"
         >
-          Generate my schedule
+          {isGenerating ? "Generating your schedule…" : schedule ? "Regenerate schedule" : "Generate my schedule"}
         </button>
-        {result && (
+        {saved && !isGenerating && (
           <button
             type="button"
             onClick={() => {
-              if (window.confirm("Clear your saved goals and unavailability from this device?")) onReset();
+              if (window.confirm("Clear your saved goals, unavailability and schedule from this device?")) onReset();
             }}
             className="text-sm font-medium text-zinc-500 hover:text-raspberry-600"
           >
@@ -332,17 +371,71 @@ function GoalSetupForm({
         )}
       </div>
 
-      {result && (
-        <div className="flex flex-col gap-2">
-          <p className="text-sm text-zinc-600">
-            Saved on this device. Schedule generation isn&apos;t wired up yet; this is the data that
-            will be sent to Gemini:
-          </p>
-          <pre className="overflow-x-auto rounded-lg bg-zinc-900 p-4 text-xs text-zinc-100">
-            {JSON.stringify(result, null, 2)}
-          </pre>
+      {isGenerating && (
+        <p role="status" className="text-sm text-zinc-600">
+          Asking Gemini for a schedule and checking it against your constraints. If it breaks a rule, we
+          send it back to fix (up to {MAX_ATTEMPTS} tries). This usually takes under a minute, but can take a
+          couple of minutes when Gemini is busy.
+        </p>
+      )}
+
+      {generateError && !isGenerating && (
+        <div role="alert" className="flex flex-col items-start gap-3 rounded-lg bg-raspberry-50 px-4 py-3">
+          <p className="text-sm text-raspberry-700">{generateError}</p>
+          <button
+            type="button"
+            onClick={() => formRef.current?.requestSubmit()}
+            className="text-sm font-semibold text-raspberry-600 hover:text-raspberry-700"
+          >
+            Try again
+          </button>
         </div>
       )}
+
+      {schedule && saved && !isGenerating && <ScheduleList schedule={schedule} goals={saved.goals} />}
     </form>
+  );
+}
+
+function ScheduleList({ schedule, goals }: { schedule: SavedSchedule; goals: Goal[] }) {
+  const titles = new Map(goals.map((g) => [g.id, g.title]));
+  const tries = schedule.attempts.length;
+
+  return (
+    <section className="flex flex-col gap-4">
+      <div>
+        <h2 className="text-xl font-semibold text-zinc-900">Your weekly schedule</h2>
+        <p className="text-sm text-zinc-600">
+          Repeats every week for the 60 days. Passed every check{" "}
+          {tries === 1 ? "on the first try" : `after ${tries} tries`}. Saved on this device.
+        </p>
+      </div>
+      <ol className="divide-y divide-raspberry-100 rounded-xl border border-raspberry-100 bg-white shadow-sm">
+        {DAYS.map(({ value: day, label }) => {
+          const dayBlocks = schedule.blocks
+            .filter((b) => b.day === day)
+            .sort((a, b) => a.start.localeCompare(b.start));
+          return (
+            <li key={day} className="flex flex-col gap-2 p-4 sm:flex-row">
+              <span className="w-28 shrink-0 text-sm font-medium text-zinc-800">{label}</span>
+              {dayBlocks.length === 0 ? (
+                <span className="text-sm text-zinc-400">Nothing scheduled</span>
+              ) : (
+                <ul className="flex flex-col gap-1">
+                  {dayBlocks.map((b) => (
+                    <li key={`${b.goalId}-${b.start}`} className="text-sm text-zinc-700">
+                      <span className="font-mono text-raspberry-600">
+                        {b.start}–{b.end}
+                      </span>{" "}
+                      {titles.get(b.goalId) ?? b.goalId}
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </li>
+          );
+        })}
+      </ol>
+    </section>
   );
 }

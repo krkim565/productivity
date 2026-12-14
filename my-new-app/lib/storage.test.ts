@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { parseSetup, STORAGE_VERSION, type GoalSetup } from "./storage";
+import { parseSchedule, parseSetup, STORAGE_VERSION, type GoalSetup } from "./storage";
 
 const setup: GoalSetup = {
   goals: [
@@ -40,5 +40,23 @@ describe("parseSetup", () => {
     for (const s of [weeklyWithoutCount, badTime, badDay]) {
       expect(parseSetup(wrap({ version: STORAGE_VERSION, setup: s }))).toBeNull();
     }
+  });
+});
+
+describe("parseSchedule", () => {
+  const schedule = {
+    blocks: [{ goalId: "goal-1", day: 0, start: "07:00", end: "07:30" }],
+    attempts: [{ attempt: 1, valid: true, badJson: false, errorCounts: {} }],
+    generatedAt: "2026-12-14T12:00:00.000Z",
+  };
+  const stored = (forSetup: GoalSetup) => wrap({ version: STORAGE_VERSION, forSetup, schedule });
+
+  it("returns the schedule when it was made for this exact setup", () => {
+    expect(parseSchedule(stored(setup), setup)).toEqual(schedule);
+  });
+
+  it("ignores a schedule made for a different setup", () => {
+    const changed: GoalSetup = { ...setup, unavailable: [] };
+    expect(parseSchedule(stored(setup), changed)).toBeNull();
   });
 });

@@ -1,5 +1,9 @@
 import GoalSetupForm from "./components/GoalSetupForm";
 
+// Schedule generation (a Server Function on this page) can take several Gemini
+// calls plus retries. lib/schedule/gemini.ts caps itself at 240s, under this.
+export const maxDuration = 300;
+
 export default function Home() {
   return (
     <div className="flex-1 bg-raspberry-50/60 text-zinc-900">
