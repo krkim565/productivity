@@ -113,3 +113,5 @@ This app was built with AI coding tools (Claude Code with Claude Opus 5.5). Gemi
 - Let the user describe more scheduling preferences (night owl or morning person)
 - Add some visuals while the user waits for Gemini to return schedule
 - Improve the Unavailability form so that the user can select to repeat certain intervals
+- Developer maintainability:
+  - Improve directory structure
