@@ -1,7 +1,11 @@
 "use client";
 
-import { useRef, useState, useSyncExternalStore, useTransition, type FormEvent } from "react";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { useRef, useState, useTransition, type FormEvent } from "react";
 import { createSchedule } from "@/app/actions/schedule";
+import { useIsClient } from "@/app/hooks/useIsClient";
+import { firstSunday } from "@/lib/schedule/calendar";
 import { MAX_ATTEMPTS } from "@/lib/schedule/generate";
 import type { Day, Goal } from "@/lib/schedule/validator";
 import {
@@ -59,25 +63,22 @@ function toDrafts(setup: GoalSetup | null): { goals: GoalDraft[]; blocks: BlockD
   return { goals, blocks };
 }
 
-// true in the browser, false during the server render. Lets us read
-// localStorage only after hydration, so server and client HTML match.
-const noopSubscribe = () => () => {};
-function useIsClient() {
-  return useSyncExternalStore(noopSubscribe, () => true, () => false);
-}
-
 /**
  * Renders the form, restoring whatever was saved on this device.
- * The form remounts once after hydration (empty -> saved data) and again on "Start over".
+ * The form remounts, re-reading storage, after hydration (empty -> saved data), on "Start over",
+ * and on every fresh navigation here. Next.js keeps visited pages alive (cacheComponents), so
+ * without that last one the form would still show goals that "Set new goals" just cleared.
+ * Browser back/forward keeps the same bfcacheId, so in-progress edits survive those.
  */
 export default function SavedGoalSetupForm({ onSubmit }: { onSubmit?: (setup: GoalSetup) => void }) {
   const isClient = useIsClient();
+  const { bfcacheId } = useRouter();
   const [resets, setResets] = useState(0);
   const saved = isClient ? loadSetup() : null;
 
   return (
     <GoalSetupForm
-      key={`${isClient}-${resets}`}
+      key={`${isClient}-${resets}-${bfcacheId}`}
       initial={saved}
       onSubmit={onSubmit}
       onReset={() => {
@@ -116,6 +117,7 @@ function GoalSetupForm({
   const [isGenerating, startGenerating] = useTransition();
 
   const formRef = useRef<HTMLFormElement>(null);
+  const router = useRouter();
 
   function updateGoal(key: number, patch: Partial<GoalDraft>) {
     setGoals((gs) => gs.map((g) => (g.key === key ? { ...g, ...patch } : g)));
@@ -167,13 +169,20 @@ function GoalSetupForm({
         appendLog({ at: new Date().toISOString(), ok: res.ok, attempts: res.attempts });
       }
       if (res.ok) {
+        const now = new Date();
         const generated: SavedSchedule = {
           blocks: res.blocks,
           attempts: res.attempts,
-          generatedAt: new Date().toISOString(),
+          generatedAt: now.toISOString(),
+          startDate: firstSunday(now),
         };
-        saveSchedule(setup, generated);
-        setSchedule(generated);
+        // The schedule page reads from this device's storage, so only go there if saving worked.
+        if (saveSchedule(setup, generated)) {
+          setSchedule(generated);
+          router.push("/schedule");
+        } else {
+          setGenerateError("Your schedule was generated, but your browser blocked saving it, so it can't be shown.");
+        }
       } else {
         setGenerateError(res.reason);
       }
@@ -358,6 +367,11 @@ function GoalSetupForm({
         >
           {isGenerating ? "Generating your schedule…" : schedule ? "Regenerate schedule" : "Generate my schedule"}
         </button>
+        {schedule && !isGenerating && (
+          <Link href="/schedule" className="text-sm font-semibold text-raspberry-600 hover:text-raspberry-700">
+            View your schedule →
+          </Link>
+        )}
         {saved && !isGenerating && (
           <button
             type="button"
@@ -391,51 +405,6 @@ function GoalSetupForm({
           </button>
         </div>
       )}
-
-      {schedule && saved && !isGenerating && <ScheduleList schedule={schedule} goals={saved.goals} />}
     </form>
-  );
-}
-
-function ScheduleList({ schedule, goals }: { schedule: SavedSchedule; goals: Goal[] }) {
-  const titles = new Map(goals.map((g) => [g.id, g.title]));
-  const tries = schedule.attempts.length;
-
-  return (
-    <section className="flex flex-col gap-4">
-      <div>
-        <h2 className="text-xl font-semibold text-zinc-900">Your weekly schedule</h2>
-        <p className="text-sm text-zinc-600">
-          Repeats every week for the 60 days. Passed every check{" "}
-          {tries === 1 ? "on the first try" : `after ${tries} tries`}. Saved on this device.
-        </p>
-      </div>
-      <ol className="divide-y divide-raspberry-100 rounded-xl border border-raspberry-100 bg-white shadow-sm">
-        {DAYS.map(({ value: day, label }) => {
-          const dayBlocks = schedule.blocks
-            .filter((b) => b.day === day)
-            .sort((a, b) => a.start.localeCompare(b.start));
-          return (
-            <li key={day} className="flex flex-col gap-2 p-4 sm:flex-row">
-              <span className="w-28 shrink-0 text-sm font-medium text-zinc-800">{label}</span>
-              {dayBlocks.length === 0 ? (
-                <span className="text-sm text-zinc-400">Nothing scheduled</span>
-              ) : (
-                <ul className="flex flex-col gap-1">
-                  {dayBlocks.map((b) => (
-                    <li key={`${b.goalId}-${b.start}`} className="text-sm text-zinc-700">
-                      <span className="font-mono text-raspberry-600">
-                        {b.start}–{b.end}
-                      </span>{" "}
-                      {titles.get(b.goalId) ?? b.goalId}
-                    </li>
-                  ))}
-                </ul>
-              )}
-            </li>
-          );
-        })}
-      </ol>
-    </section>
   );
 }

@@ -7,6 +7,7 @@
  * fails to parse and the app starts fresh instead of crashing on it.
  */
 
+import { firstSunday, isDateKey } from "./schedule/calendar";
 import type { Attempt } from "./schedule/generate";
 import type { Block, Goal, Unavailable } from "./schedule/validator";
 
@@ -109,6 +110,8 @@ export type SavedSchedule = {
   blocks: Block[];
   attempts: Attempt[];
   generatedAt: string;
+  /** "YYYY-MM-DD", always a Sunday: the first day of the 8 weeks. */
+  startDate: string;
 };
 
 /** The schedule is saved together with the setup it was made for. */
@@ -126,7 +129,9 @@ export function parseSchedule(raw: string | null, setup: GoalSetup): SavedSchedu
   if (!sameSetup(data.forSetup, setup)) return null;
   const s = data.schedule;
   if (!s || !Array.isArray(s.blocks) || !Array.isArray(s.attempts) || typeof s.generatedAt !== "string") return null;
-  return s;
+  // Schedules saved before startDate existed: start on the first Sunday after generation.
+  const startDate = isDateKey(s.startDate) ? s.startDate : firstSunday(new Date(s.generatedAt));
+  return { ...s, startDate };
 }
 
 export function loadSchedule(setup: GoalSetup): SavedSchedule | null {

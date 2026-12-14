@@ -48,11 +48,18 @@ describe("parseSchedule", () => {
     blocks: [{ goalId: "goal-1", day: 0, start: "07:00", end: "07:30" }],
     attempts: [{ attempt: 1, valid: true, badJson: false, errorCounts: {} }],
     generatedAt: "2026-12-14T12:00:00.000Z",
+    startDate: "2026-12-20",
   };
   const stored = (forSetup: GoalSetup) => wrap({ version: STORAGE_VERSION, forSetup, schedule });
 
   it("returns the schedule when it was made for this exact setup", () => {
     expect(parseSchedule(stored(setup), setup)).toEqual(schedule);
+  });
+
+  it("fills in startDate for schedules saved before it existed", () => {
+    const { startDate, ...old } = schedule;
+    const raw = wrap({ version: STORAGE_VERSION, forSetup: setup, schedule: old });
+    expect(parseSchedule(raw, setup)?.startDate).toBe(startDate);
   });
 
   it("ignores a schedule made for a different setup", () => {

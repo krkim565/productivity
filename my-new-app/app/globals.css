@@ -1,6 +1,8 @@
 @import "tailwindcss";
 
 :root {
+  /* The app is light-only for now: keep native controls (time pickers, radios) light too. */
+  color-scheme: light;
   --background: #ffffff;
   --foreground: #171717;
 }
@@ -21,12 +23,6 @@
   --color-raspberry-700: #a30841;
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
-}
 
 body {
   background: var(--background);

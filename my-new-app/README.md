@@ -95,3 +95,4 @@ Visualize the user’s progress
 Integrate a fallback option for users
 Users have their own accounts
 Ensure the user's goals are actually reasonable in terms of time available in a day or week.
+Have the calendar show the schedule for the next 8 weeks
