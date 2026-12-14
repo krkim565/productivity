@@ -18,8 +18,33 @@ Since prompting gemini through the Gen AI SDK and building a calendar are both n
 ### 4. Odd background color
 The background color was set to a grey color whenever the device is in dark mode, but it made the UI feel dulled out. I asked Claude to fix that by using our Raspberry accent color.
 
-### 5. 
-I see FormEvent is shown as deprecated
+### 5. `FormEvent` is deprecated
+**Issue:** The editor showed `FormEvent` (used to type `handleSubmit` in `GoalSetupForm.tsx`) as deprecated.
 
-### 6. 
-Had to extract the status an error messages in such a way that they are reusable
+**Why:** In the current React types (`@types/react` 19), `FormEvent` is marked deprecated because there's no real "form event" in the browser. You're meant to use the specific event instead: `SubmitEvent`, `ChangeEvent` or `InputEvent`.
+
+**Solution:** `handleSubmit` now takes `SubmitEvent<HTMLFormElement>`.
+
+**Lesson:** The AI wrote code that compiled, but it used an API that's on its way out. Watch for strikethroughs and deprecation warnings in the editor, even when everything works.
+
+### 6. Reusable status and error messages
+The form had its error and status messages written out inline, and the two error boxes were styled slightly differently. I had the agent pull them into reusable components:
+- `Alert.tsx` shows an error (`role="alert"`). It takes an optional `action`, e.g. `{ label: "Try again", onClick }`.
+- `StatusMessage.tsx` shows a progress note, like "Asking Gemini…" (`role="status"`, which screen readers announce politely).
+
+Both errors now share one look.
+
+### 7. Splitting up `GoalSetupForm.tsx`
+Following up on #1, `GoalSetupForm.tsx` went from 410 lines to about 235:
+- **`GoalFields.tsx`** shows the fields for one goal (title, session length, how often, times per week). It gets the goal and reports changes through `onChange`. `onRemove` is optional, so the form decides which goals can be removed and the card doesn't need to know the minimum of 2.
+- **`UnavailabilityFields.tsx`** shows the row for each day of the week, with a small `TimeRange` component for each start–end–✕ row. The `DAYS` list and the `BlockDraft` type moved here.
+- **One component per file:** `GoalSetupForm.tsx` used to export `SavedGoalSetupForm` as its default, and the file name didn't match. React convention is that the default export matches the file name, so `SavedGoalSetupForm` (which loads saved data and resets the form with a `key`) now has its own file, and `page.tsx` renders it. Because of that, the `bfcacheId` fix from #3 now lives in `SavedGoalSetupForm.tsx`.
+
+The form still owns all the state and the submit logic. The new components only display what they're given and report changes back, which is what makes them reusable.
+
+### 8. Shared styles as components, not class strings
+The first split put the shared input and label Tailwind classes in `app/components/formStyles.ts`. That file didn't belong in a `components` folder. In React, you share styling by sharing a component, so it was replaced with:
+- **`Input.tsx`**, an `<input>` with the app's style built in. It passes through every normal input prop, and `className` adds to the base style, e.g. `className="w-32"`.
+- **`Field.tsx`**, a label with its control underneath: `<Field label="Title"><Input … /></Field>`. Wrapping the input in the label links them without needing `id`/`htmlFor`.
+
+The alternatives were moving the file to `lib/` (still passing class strings around) or Tailwind classes in `globals.css` (the styles live far from the components, and typos in class names don't get caught).

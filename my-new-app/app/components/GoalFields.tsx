@@ -1,4 +1,5 @@
-import { inputClass, labelClass } from "./formStyles";
+import Field from "./Field";
+import Input from "./Input";
 
 /** A goal as the form edits it: number fields stay strings until submit. */
 export type GoalDraft = {
@@ -36,20 +37,17 @@ export default function GoalFields({
         )}
       </div>
 
-      <label className={labelClass}>
-        Title
-        <input
+      <Field label="Title">
+        <Input
           required
           value={goal.title}
           onChange={(e) => onChange({ title: e.target.value })}
           placeholder="e.g. Study system design"
-          className={inputClass}
         />
-      </label>
+      </Field>
 
-      <label className={labelClass}>
-        How long does each session take? (minutes)
-        <input
+      <Field label="How long does each session take? (minutes)">
+        <Input
           required
           type="number"
           min={5}
@@ -57,9 +55,9 @@ export default function GoalFields({
           step={5}
           value={goal.durationMin}
           onChange={(e) => onChange({ durationMin: e.target.value })}
-          className={`${inputClass} max-w-40`}
+          className="max-w-40"
         />
-      </label>
+      </Field>
 
       <div className="flex flex-col gap-2 text-sm font-medium text-zinc-700">
         How often?
@@ -81,18 +79,17 @@ export default function GoalFields({
       </div>
 
       {goal.cadence === "weekly" && (
-        <label className={labelClass}>
-          How many times per week?
-          <input
+        <Field label="How many times per week?">
+          <Input
             required
             type="number"
             min={1}
             max={6}
             value={goal.timesPerWeek}
             onChange={(e) => onChange({ timesPerWeek: e.target.value })}
-            className={`${inputClass} max-w-40`}
+            className="max-w-40"
           />
-        </label>
+        </Field>
       )}
     </fieldset>
   );

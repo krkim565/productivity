@@ -1,5 +1,5 @@
 import type { Day } from "@/lib/schedule/validator";
-import { inputClass } from "./formStyles";
+import Input from "./Input";
 
 /** One unavailable time range as the form edits it. */
 export type BlockDraft = { key: number; day: Day; start: string; end: string };
@@ -71,22 +71,22 @@ function TimeRange({
 }) {
   return (
     <div className="flex items-center gap-2">
-      <input
+      <Input
         type="time"
         required
         aria-label={`${dayLabel} unavailable from`}
         value={block.start}
         onChange={(e) => onChange({ start: e.target.value })}
-        className={`${inputClass} w-32`}
+        className="w-32"
       />
       <span className="text-zinc-500">to</span>
-      <input
+      <Input
         type="time"
         required
         aria-label={`${dayLabel} unavailable until`}
         value={block.end}
         onChange={(e) => onChange({ end: e.target.value })}
-        className={`${inputClass} w-32`}
+        className="w-32"
       />
       <button
         type="button"
