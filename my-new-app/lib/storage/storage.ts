@@ -7,9 +7,9 @@
  * fails to parse and the app starts fresh instead of crashing on it.
  */
 
-import { firstSunday, isDateKey } from "./schedule/calendar";
-import type { Attempt } from "./schedule/generate";
-import type { Block, Goal, Unavailable } from "./schedule/validator";
+import { firstSunday, isDateKey } from "../schedule/calendar";
+import type { Attempt } from "../schedule/generate";
+import type { Block, Goal, Unavailable } from "../schedule/validator";
 
 export type GoalSetup = { goals: Goal[]; unavailable: Unavailable[] };
 

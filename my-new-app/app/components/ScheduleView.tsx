@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useIsClient } from "@/app/hooks/useIsClient";
 import { WEEKS, formatStartDate } from "@/lib/schedule/calendar";
-import { clearSetup, loadSchedule, loadSetup } from "@/lib/storage";
+import { clearSetup, loadSchedule, loadSetup } from "@/lib/storage/storage";
 import WeeklyCalendar from "./WeeklyCalendar";
 
 /**

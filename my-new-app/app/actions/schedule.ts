@@ -4,7 +4,7 @@ import { ApiError } from "@google/genai";
 import { feasibilityProblems, freeWindows } from "@/lib/schedule/freeWindows";
 import { geminiAsk } from "@/lib/schedule/gemini";
 import { generateSchedule, type GenerationResult } from "@/lib/schedule/generate";
-import { isValidSetup } from "@/lib/storage";
+import { isValidSetup } from "@/lib/storage/storage";
 
 /**
  * Server Function the form calls. Runs only on the server, so the Gemini key

@@ -17,7 +17,7 @@ import {
   saveSetup,
   type GoalSetup,
   type SavedSchedule,
-} from "@/lib/storage";
+} from "@/lib/storage/storage";
 
 const MIN_GOALS = 2;
 const MAX_GOALS = 3;
