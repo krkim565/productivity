@@ -1,7 +1,8 @@
 "use client";
 
-import { useRef, useState, type FormEvent } from "react";
-import type { Day, Goal, Unavailable } from "@/lib/schedule/validator";
+import { useRef, useState, useSyncExternalStore, type FormEvent } from "react";
+import type { Day, Goal } from "@/lib/schedule/validator";
+import { clearSetup, loadSetup, saveSetup, type GoalSetup } from "@/lib/storage";
 
 const MIN_GOALS = 2;
 const MAX_GOALS = 3;
@@ -27,25 +28,77 @@ type GoalDraft = {
 
 type BlockDraft = { key: number; day: Day; start: string; end: string };
 
-export type GoalSetup = { goals: Goal[]; unavailable: Unavailable[] };
-
 function emptyGoal(key: number): GoalDraft {
   return { key, title: "", durationMin: "30", cadence: "daily", timesPerWeek: "3" };
+}
+
+/** Turn a saved setup back into form drafts. Keys are assigned 0, 1, 2, ... */
+function toDrafts(setup: GoalSetup | null): { goals: GoalDraft[]; blocks: BlockDraft[] } {
+  if (!setup) return { goals: [emptyGoal(0), emptyGoal(1)], blocks: [] };
+  let key = 0;
+  const goals = setup.goals.map((g) => ({
+    key: key++,
+    title: g.title,
+    durationMin: String(g.durationMin),
+    cadence: g.cadence,
+    timesPerWeek: g.cadence === "weekly" ? String(g.timesPerWeek) : "3",
+  }));
+  while (goals.length < MIN_GOALS) goals.push(emptyGoal(key++));
+  const blocks = setup.unavailable.map((u) => ({ key: key++, ...u }));
+  return { goals, blocks };
+}
+
+// true in the browser, false during the server render. Lets us read
+// localStorage only after hydration, so server and client HTML match.
+const noopSubscribe = () => () => {};
+function useIsClient() {
+  return useSyncExternalStore(noopSubscribe, () => true, () => false);
+}
+
+/**
+ * Renders the form, restoring whatever was saved on this device.
+ * The form remounts once after hydration (empty -> saved data) and again on "Start over".
+ */
+export default function SavedGoalSetupForm({ onSubmit }: { onSubmit?: (setup: GoalSetup) => void }) {
+  const isClient = useIsClient();
+  const [resets, setResets] = useState(0);
+  const saved = isClient ? loadSetup() : null;
+
+  return (
+    <GoalSetupForm
+      key={`${isClient}-${resets}`}
+      initial={saved}
+      onSubmit={onSubmit}
+      onReset={() => {
+        clearSetup();
+        setResets((n) => n + 1);
+      }}
+    />
+  );
 }
 
 const inputClass =
   "w-full rounded-lg border border-zinc-300 bg-white px-3 py-2 text-zinc-900 placeholder:text-zinc-400 " +
   "focus:border-raspberry-500 focus:outline-none focus:ring-2 focus:ring-raspberry-200";
 
-export default function GoalSetupForm({ onSubmit }: { onSubmit?: (setup: GoalSetup) => void }) {
-  // Keys 0 and 1 belong to the starting goals; anything added later counts up from 2.
-  const nextKey = useRef(MIN_GOALS);
+function GoalSetupForm({
+  initial,
+  onSubmit,
+  onReset,
+}: {
+  initial: GoalSetup | null;
+  onSubmit?: (setup: GoalSetup) => void;
+  onReset: () => void;
+}) {
+  const [drafts] = useState(() => toDrafts(initial));
+  // New goals/blocks get keys after the ones toDrafts handed out.
+  const nextKey = useRef(drafts.goals.length + drafts.blocks.length);
   const newKey = () => nextKey.current++;
 
-  const [goals, setGoals] = useState<GoalDraft[]>(() => [emptyGoal(0), emptyGoal(1)]);
-  const [blocks, setBlocks] = useState<BlockDraft[]>([]);
+  const [goals, setGoals] = useState<GoalDraft[]>(drafts.goals);
+  const [blocks, setBlocks] = useState<BlockDraft[]>(drafts.blocks);
   const [error, setError] = useState<string | null>(null);
-  const [result, setResult] = useState<GoalSetup | null>(null);
+  const [result, setResult] = useState<GoalSetup | null>(initial);
 
   function updateGoal(key: number, patch: Partial<GoalDraft>) {
     setGoals((gs) => gs.map((g) => (g.key === key ? { ...g, ...patch } : g)));
@@ -80,7 +133,11 @@ export default function GoalSetupForm({ onSubmit }: { onSubmit?: (setup: GoalSet
       unavailable: blocks.map(({ day, start, end }) => ({ day, start, end })),
     };
 
-    setError(null);
+    if (!saveSetup(setup)) {
+      setError("Your browser blocked saving, so this won't be here after a refresh.");
+    } else {
+      setError(null);
+    }
     setResult(setup);
     onSubmit?.(setup);
   }
@@ -255,17 +312,31 @@ export default function GoalSetupForm({ onSubmit }: { onSubmit?: (setup: GoalSet
         </p>
       )}
 
-      <button
-        type="submit"
-        className="self-start rounded-full bg-raspberry-600 px-6 py-3 font-semibold text-white shadow-sm hover:bg-raspberry-700 focus:outline-none focus:ring-2 focus:ring-raspberry-300 focus:ring-offset-2"
-      >
-        Generate my schedule
-      </button>
+      <div className="flex items-center gap-4">
+        <button
+          type="submit"
+          className="rounded-full bg-raspberry-600 px-6 py-3 font-semibold text-white shadow-sm hover:bg-raspberry-700 focus:outline-none focus:ring-2 focus:ring-raspberry-300 focus:ring-offset-2"
+        >
+          Generate my schedule
+        </button>
+        {result && (
+          <button
+            type="button"
+            onClick={() => {
+              if (window.confirm("Clear your saved goals and unavailability from this device?")) onReset();
+            }}
+            className="text-sm font-medium text-zinc-500 hover:text-raspberry-600"
+          >
+            Start over
+          </button>
+        )}
+      </div>
 
       {result && (
         <div className="flex flex-col gap-2">
           <p className="text-sm text-zinc-600">
-            Schedule generation isn&apos;t wired up yet. This is the data that will be sent to Gemini:
+            Saved on this device. Schedule generation isn&apos;t wired up yet; this is the data that
+            will be sent to Gemini:
           </p>
           <pre className="overflow-x-auto rounded-lg bg-zinc-900 p-4 text-xs text-zinc-100">
             {JSON.stringify(result, null, 2)}
