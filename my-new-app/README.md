@@ -78,7 +78,7 @@ Every generation is logged (to localStorage and the server console) with the num
 - How many retries a schedule needs on average
 - Which rule fails most often
 
-**Results so far (5 generations):** all 5 schedules passed validation on the first try, so there were 0 retries and 0 validation errors. Five runs is a small sample. More runs, and harder inputs (tighter free time, more goals), are needed to see which rule fails first.
+**Results so far (5 generations):** all 5 schedules passed validation on the first try, so there were 0 retries and 0 validation errors. Five runs is a small sample. More runs, and harder inputs (tighter free time, more goals), are needed to see if a rule is broken.
 
 ## What the AI agent got wrong
 I built this with an AI coding agent. These are the places where I had to step in. More detail is in [NOTES.md](NOTES.md).
@@ -89,6 +89,16 @@ I built this with an AI coding agent. These are the places where I had to step i
 - *Lesson:* This version of Next.js keeps visited pages alive by default. Any component that reads data from outside React has to be reset on purpose when you navigate to it.
 
 **2. One oversized component.** The first version of `GoalSetupForm.tsx` was 349 lines. The agent doesn't enforce modularity on its own. I had to ask for the form to be split into smaller, reusable pieces to keep the code maintainable.
+
+**3. A grey background in dark mode.** When the device was in dark mode, the whole app had a dull grey background instead of the light raspberry tint.
+- *Why:* `globals.css` still had the starter template's dark-mode rule, which turns the page background almost black. The pages put a see-through raspberry tint (`bg-raspberry-50/60`) on top of it, so they came out grey. The agent saw the grey in its own screenshots, but it only mentioned it and left it alone because the problem was already there before its change.
+- *Fix:* Remove the dark-mode rule so the app always uses its light colors, and add `color-scheme: light` so the browser's own controls (time pickers, radio buttons) stay light too.
+- *Lesson:* An agent may leave a visible problem alone if it didn't cause it. Look at the screenshots and results yourself, and ask for the fix.
+
+**4. A deprecated type.** The agent typed the form's submit handler with React's `FormEvent`, which the editor showed as deprecated (crossed out).
+- *Why:* In the current React types (`@types/react` 19), `FormEvent` is deprecated because browsers have no real "form event". You're meant to use the specific event: `SubmitEvent`, `ChangeEvent` or `InputEvent`.
+- *Fix:* `handleSubmit` in `GoalSetupForm.tsx` now takes `SubmitEvent<HTMLFormElement>`.
+- *Lesson:* The code compiled and worked, but it used an API that's on its way out. Watch for strikethroughs and deprecation warnings in the editor, even when everything works.
 
 ## Built with AI
 This app was built with AI coding tools (Claude Code with Claude Opus 5.5). Gemini and the Gen AI SDK, and building a calendar, were all new to me, so I asked questions about the generated code before accepting it. I read the Gemini prompt before testing schedule generation for the first time. I also reviewed it for component size and modularity and tested the app by hand, which is how I caught the stale-goals bug above.
@@ -101,3 +111,5 @@ This app was built with AI coding tools (Claude Code with Claude Opus 5.5). Gemi
 - Let the calendar step through each of the 8 weeks, instead of one repeating week
 - Gemini schedules between 6am and 10pm by default. Let the user change that window.
 - Let the user describe more scheduling preferences (night owl or morning person)
+- Add some visuals while the user waits for Gemini to return schedule
+- Improve the Unavailability form so that the user can select to repeat certain intervals

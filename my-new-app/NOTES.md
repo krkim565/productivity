@@ -16,7 +16,7 @@ Since prompting gemini through the Gen AI SDK and building a calendar are both n
 **Lesson:** This version of Next.js keeps visited pages alive by default. Any component that reads data outside React (localStorage here) has to be reset on purpose when you navigate to it. See `node_modules/next/dist/docs/app/guides/preserving-ui-state.md`.
 
 ### 4. Odd background color
-The background color was set to a grey color whenever the device is in dark mode, but it made the UI feel dulled out. I asked Claude to fix that by using our Raspberry accent color.
+The background turned grey whenever the device was in dark mode, which made the UI feel dulled out. `globals.css` still had the starter template's dark-mode rule, which made the page background almost black. The pages put a see-through raspberry tint (`bg-raspberry-50/60`) on top of it, so it came out grey. I asked Claude to fix it: it removed the dark-mode rule so the light raspberry tint shows again, and added `color-scheme: light` so the browser's own controls (time pickers, radio buttons) stay light too. The app is light-only for now.
 
 ### 5. `FormEvent` is deprecated
 **Issue:** The editor showed `FormEvent` (used to type `handleSubmit` in `GoalSetupForm.tsx`) as deprecated.
