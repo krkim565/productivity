@@ -85,7 +85,7 @@ I built this with an AI coding agent. These are the places where I had to step i
 
 **1. Old goals came back after "Set new goals".** Pressing "Set new goals" on the schedule page cleared the saved goals and went back to `/`, but the form still showed the old ones until a manual refresh.
 - *Why:* `next.config.ts` turns on `cacheComponents`. With it, Next.js doesn't unmount a page when you leave it. It hides the page with React's `<Activity>` and keeps its state. The form never remounted, so it never re-read localStorage. The schedule page had the same hidden bug.
-- *Fix:* Use `router.bfcacheId` as the React `key` of the components that read localStorage (`GoalSetupForm.tsx` and `ScheduleView.tsx`). It changes on every fresh navigation, so they remount. It stays the same for back/forward, so going back still restores the page.
+- *Fix:* Use `router.bfcacheId` as the React `key` of the components that read localStorage (`SavedGoalSetupForm.tsx` and `ScheduleView.tsx`). It changes on every fresh navigation, so they remount. It stays the same for back/forward, so going back still restores the page.
 - *Lesson:* This version of Next.js keeps visited pages alive by default. Any component that reads data from outside React has to be reset on purpose when you navigate to it.
 
 **2. One oversized component.** The first version of `GoalSetupForm.tsx` was 349 lines. The agent doesn't enforce modularity on its own. I had to ask for the form to be split into smaller, reusable pieces to keep the code maintainable.

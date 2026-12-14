@@ -2,17 +2,18 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useRef, useState, useTransition, type FormEvent } from "react";
+import { useRef, useState, useTransition, type SubmitEvent } from "react";
 import { createSchedule } from "@/app/actions/schedule";
-import { useIsClient } from "@/app/hooks/useIsClient";
 import { firstSunday } from "@/lib/schedule/calendar";
 import { MAX_ATTEMPTS } from "@/lib/schedule/generate";
 import type { Day, Goal } from "@/lib/schedule/validator";
+import Alert from "./Alert";
+import GoalFields, { type GoalDraft } from "./GoalFields";
+import StatusMessage from "./StatusMessage";
+import UnavailabilityFields, { DAYS, type BlockDraft } from "./UnavailabilityFields";
 import {
   appendLog,
-  clearSetup,
   loadSchedule,
-  loadSetup,
   saveSchedule,
   saveSetup,
   type GoalSetup,
@@ -21,27 +22,6 @@ import {
 
 const MIN_GOALS = 2;
 const MAX_GOALS = 3;
-
-// Shown Monday first; values follow the validator (0 = Sunday ... 6 = Saturday).
-const DAYS: { value: Day; label: string }[] = [
-  { value: 1, label: "Monday" },
-  { value: 2, label: "Tuesday" },
-  { value: 3, label: "Wednesday" },
-  { value: 4, label: "Thursday" },
-  { value: 5, label: "Friday" },
-  { value: 6, label: "Saturday" },
-  { value: 0, label: "Sunday" },
-];
-
-type GoalDraft = {
-  key: number;
-  title: string;
-  durationMin: string;
-  cadence: "daily" | "weekly";
-  timesPerWeek: string;
-};
-
-type BlockDraft = { key: number; day: Day; start: string; end: string };
 
 function emptyGoal(key: number): GoalDraft {
   return { key, title: "", durationMin: "30", cadence: "daily", timesPerWeek: "3" };
@@ -63,37 +43,8 @@ function toDrafts(setup: GoalSetup | null): { goals: GoalDraft[]; blocks: BlockD
   return { goals, blocks };
 }
 
-/**
- * Renders the form, restoring whatever was saved on this device.
- * The form remounts, re-reading storage, after hydration (empty -> saved data), on "Start over",
- * and on every fresh navigation here. Next.js keeps visited pages alive (cacheComponents), so
- * without that last one the form would still show goals that "Set new goals" just cleared.
- * Browser back/forward keeps the same bfcacheId, so in-progress edits survive those.
- */
-export default function SavedGoalSetupForm({ onSubmit }: { onSubmit?: (setup: GoalSetup) => void }) {
-  const isClient = useIsClient();
-  const { bfcacheId } = useRouter();
-  const [resets, setResets] = useState(0);
-  const saved = isClient ? loadSetup() : null;
-
-  return (
-    <GoalSetupForm
-      key={`${isClient}-${resets}-${bfcacheId}`}
-      initial={saved}
-      onSubmit={onSubmit}
-      onReset={() => {
-        clearSetup();
-        setResets((n) => n + 1);
-      }}
-    />
-  );
-}
-
-const inputClass =
-  "w-full rounded-lg border border-zinc-300 bg-white px-3 py-2 text-zinc-900 placeholder:text-zinc-400 " +
-  "focus:border-raspberry-500 focus:outline-none focus:ring-2 focus:ring-raspberry-200";
-
-function GoalSetupForm({
+/** The goal and unavailability form. Submitting saves the setup and asks Gemini for a schedule. */
+export default function GoalSetupForm({
   initial,
   onSubmit,
   onReset,
@@ -131,7 +82,7 @@ function GoalSetupForm({
     setBlocks((bs) => bs.map((b) => (b.key === key ? { ...b, ...patch } : b)));
   }
 
-  function handleSubmit(e: FormEvent) {
+  function handleSubmit(e: SubmitEvent<HTMLFormElement>) {
     e.preventDefault();
 
     // Native `required`/`min`/`max` cover the goal fields; this covers what they can't.
@@ -201,86 +152,13 @@ function GoalSetupForm({
         </div>
 
         {goals.map((goal, i) => (
-          <fieldset
+          <GoalFields
             key={goal.key}
-            className="flex flex-col gap-4 rounded-xl border border-raspberry-100 bg-white p-5 shadow-sm"
-          >
-            <div className="flex items-center justify-between">
-              <legend className="contents">
-                <span className="text-sm font-semibold uppercase tracking-wide text-raspberry-600">
-                  Goal {i + 1}
-                </span>
-              </legend>
-              {i >= MIN_GOALS && (
-                <button
-                  type="button"
-                  onClick={() => setGoals((gs) => gs.filter((g) => g.key !== goal.key))}
-                  className="text-sm text-zinc-500 hover:text-raspberry-600"
-                >
-                  Remove
-                </button>
-              )}
-            </div>
-
-            <label className="flex flex-col gap-1 text-sm font-medium text-zinc-700">
-              Title
-              <input
-                required
-                value={goal.title}
-                onChange={(e) => updateGoal(goal.key, { title: e.target.value })}
-                placeholder="e.g. Study system design"
-                className={inputClass}
-              />
-            </label>
-
-            <label className="flex flex-col gap-1 text-sm font-medium text-zinc-700">
-              How long does each session take? (minutes)
-              <input
-                required
-                type="number"
-                min={5}
-                max={240}
-                step={5}
-                value={goal.durationMin}
-                onChange={(e) => updateGoal(goal.key, { durationMin: e.target.value })}
-                className={`${inputClass} max-w-40`}
-              />
-            </label>
-
-            <div className="flex flex-col gap-2 text-sm font-medium text-zinc-700">
-              How often?
-              <div className="flex gap-6">
-                {(["daily", "weekly"] as const).map((cadence) => (
-                  <label key={cadence} className="flex items-center gap-2 font-normal capitalize">
-                    <input
-                      type="radio"
-                      name={`cadence-${goal.key}`}
-                      value={cadence}
-                      checked={goal.cadence === cadence}
-                      onChange={() => updateGoal(goal.key, { cadence })}
-                      className="size-4 accent-raspberry-600"
-                    />
-                    {cadence}
-                  </label>
-                ))}
-              </div>
-            </div>
-
-            {goal.cadence === "weekly" && (
-              <label className="flex flex-col gap-1 text-sm font-medium text-zinc-700">
-                How many times per week?
-                <input
-                  required
-                  type="number"
-                  min={1}
-                  max={6}
-                  value={goal.timesPerWeek}
-                  onChange={(e) => updateGoal(goal.key, { timesPerWeek: e.target.value })}
-                  className={`${inputClass} max-w-40`}
-                />
-              </label>
-            )}
-          </fieldset>
+            goal={goal}
+            index={i}
+            onChange={(patch) => updateGoal(goal.key, patch)}
+            onRemove={i >= MIN_GOALS ? () => setGoals((gs) => gs.filter((g) => g.key !== goal.key)) : undefined}
+          />
         ))}
 
         {goals.length < MAX_GOALS && (
@@ -303,61 +181,15 @@ function GoalSetupForm({
           </p>
         </div>
 
-        <div className="divide-y divide-raspberry-100 rounded-xl border border-raspberry-100 bg-white shadow-sm">
-          {DAYS.map(({ value: day, label }) => {
-            const dayBlocks = blocks.filter((b) => b.day === day);
-            return (
-              <div key={day} className="flex flex-col gap-3 p-4 sm:flex-row sm:items-start">
-                <span className="w-28 shrink-0 pt-2 text-sm font-medium text-zinc-800">{label}</span>
-                <div className="flex flex-1 flex-col gap-2">
-                  {dayBlocks.map((b) => (
-                    <div key={b.key} className="flex items-center gap-2">
-                      <input
-                        type="time"
-                        required
-                        aria-label={`${label} unavailable from`}
-                        value={b.start}
-                        onChange={(e) => updateBlock(b.key, { start: e.target.value })}
-                        className={`${inputClass} w-32`}
-                      />
-                      <span className="text-zinc-500">to</span>
-                      <input
-                        type="time"
-                        required
-                        aria-label={`${label} unavailable until`}
-                        value={b.end}
-                        onChange={(e) => updateBlock(b.key, { end: e.target.value })}
-                        className={`${inputClass} w-32`}
-                      />
-                      <button
-                        type="button"
-                        onClick={() => setBlocks((bs) => bs.filter((x) => x.key !== b.key))}
-                        aria-label={`Remove ${label} ${b.start}–${b.end}`}
-                        className="rounded-md px-2 py-1 text-zinc-400 hover:bg-raspberry-50 hover:text-raspberry-600"
-                      >
-                        ✕
-                      </button>
-                    </div>
-                  ))}
-                  <button
-                    type="button"
-                    onClick={() => addBlock(day)}
-                    className="self-start pt-2 text-sm font-medium text-raspberry-600 hover:text-raspberry-700"
-                  >
-                    + Block off time
-                  </button>
-                </div>
-              </div>
-            );
-          })}
-        </div>
+        <UnavailabilityFields
+          blocks={blocks}
+          onAdd={addBlock}
+          onChange={updateBlock}
+          onRemove={(key) => setBlocks((bs) => bs.filter((b) => b.key !== key))}
+        />
       </section>
 
-      {error && (
-        <p role="alert" className="rounded-lg bg-raspberry-50 px-4 py-3 text-sm text-raspberry-700">
-          {error}
-        </p>
-      )}
+      {error && <Alert>{error}</Alert>}
 
       <div className="flex items-center gap-4">
         <button
@@ -386,24 +218,17 @@ function GoalSetupForm({
       </div>
 
       {isGenerating && (
-        <p role="status" className="text-sm text-zinc-600">
+        <StatusMessage>
           Asking Gemini for a schedule and checking it against your constraints. If it breaks a rule, we
           send it back to fix (up to {MAX_ATTEMPTS} tries). This usually takes under a minute, but can take a
           couple of minutes when Gemini is busy.
-        </p>
+        </StatusMessage>
       )}
 
       {generateError && !isGenerating && (
-        <div role="alert" className="flex flex-col items-start gap-3 rounded-lg bg-raspberry-50 px-4 py-3">
-          <p className="text-sm text-raspberry-700">{generateError}</p>
-          <button
-            type="button"
-            onClick={() => formRef.current?.requestSubmit()}
-            className="text-sm font-semibold text-raspberry-600 hover:text-raspberry-700"
-          >
-            Try again
-          </button>
-        </div>
+        <Alert action={{ label: "Try again", onClick: () => formRef.current?.requestSubmit() }}>
+          {generateError}
+        </Alert>
       )}
     </form>
   );

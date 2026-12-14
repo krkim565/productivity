@@ -1,4 +1,4 @@
-import GoalSetupForm from "./components/GoalSetupForm";
+import SavedGoalSetupForm from "./components/SavedGoalSetupForm";
 
 // Schedule generation (a Server Function on this page) can take several Gemini
 // calls plus retries. lib/schedule/gemini.ts caps itself at 240s, under this.
@@ -18,7 +18,7 @@ export default function Home() {
             don&apos;t have to think about it.
           </p>
         </header>
-        <GoalSetupForm />
+        <SavedGoalSetupForm />
       </main>
     </div>
   );

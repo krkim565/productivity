@@ -14,3 +14,12 @@ Since prompting gemini through the Gen AI SDK and building a calendar are both n
 **Solution:** Use `router.bfcacheId` (from `useRouter()` in `next/navigation`) as the React `key` of the components that read from localStorage (the form in `GoalSetupForm.tsx` and the schedule in `ScheduleView.tsx`). `bfcacheId` changes on every fresh navigation (a `<Link>` click or `router.push`), so the component remounts and reads storage again. It stays the same for the browser's back/forward buttons, so going back still restores what you were looking at.
 
 **Lesson:** This version of Next.js keeps visited pages alive by default. Any component that reads data outside React (localStorage here) has to be reset on purpose when you navigate to it. See `node_modules/next/dist/docs/app/guides/preserving-ui-state.md`.
+
+### 4. Odd background color
+The background color was set to a grey color whenever the device is in dark mode, but it made the UI feel dulled out. I asked Claude to fix that by using our Raspberry accent color.
+
+### 5. 
+I see FormEvent is shown as deprecated
+
+### 6. 
+Had to extract the status an error messages in such a way that they are reusable
