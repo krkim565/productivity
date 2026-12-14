@@ -52,14 +52,14 @@ Have AI generate a weekly schedule (cheaper to produce a weekly schedule
 Validate that the schedule fits into the user’s constraints
 ### Data Model
 
-
+```
 type Goal = { id: string; title: string; durationMin: number;
               cadence: "daily" | "weekly"; timesPerWeek?: number;
               fallbackAction?: string };
 type Unavailable = { day: 0|1|2|3|4|5|6; start: string; end: string }; // "09:00"
 type Block = { goalId: string; day: number; start: string; end: string };
 type Schedule = { startDate: string; weeks: 8; template: Block[] };
-
+```
 
 
 
@@ -94,3 +94,4 @@ Which rule fails most often
 Visualize the user’s progress
 Integrate a fallback option for users
 Users have their own accounts
+Ensure the user's goals are actually reasonable in terms of time available in a day or week.
