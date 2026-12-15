@@ -1,6 +1,9 @@
 # 60-Day Goal Scheduler
 Live Demo: https://productivity-frvic11la-shaping-with-kim.vercel.app/
+
 Video demo:
+
+https://github.com/user-attachments/assets/d41ebd34-e77b-4d2a-a4f5-32e3343601f6
 
 Set 2–3 goals, tell the app when you're busy, and Gemini lays out a weekly schedule that repeats for the next 8 weeks.
 
