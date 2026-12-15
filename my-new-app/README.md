@@ -1,5 +1,5 @@
 # 60-Day Goal Scheduler
-Live Demo: https://productivity-frvic11la-shaping-with-kim.vercel.app/
+Live Demo: https://productivity-nine-blond.vercel.app/
 
 Video demo:
 
